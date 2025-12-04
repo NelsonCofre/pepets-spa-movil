@@ -33,6 +33,18 @@ class CitasViewModel : ViewModel() {
         }
     }
 
+    suspend fun eliminarCita(id: Long): Boolean {
+        return try {
+            RetrofitInstance.citaApi.eliminarCita(id)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+
+
+
 
 
 

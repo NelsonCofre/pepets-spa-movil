@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -20,7 +21,7 @@ import kotlinx.coroutines.launch
 fun CitasScreen(
     nav: NavHostController,
     citasViewModel: CitasViewModel = viewModel(),
-    mascotasViewModel: MascotasViewModel = viewModel() // ✔️ AGREGADO
+    mascotasViewModel: MascotasViewModel = viewModel()
 ) {
     val ctx = LocalContext.current
     val session = remember { SessionManager(ctx) }
@@ -29,7 +30,6 @@ fun CitasScreen(
     var citas by remember { mutableStateOf(listOf<Cita>()) }
     var loading by remember { mutableStateOf(false) }
 
-    // Cachés para evitar llamadas repetidas
     val mascotaNombres = remember { mutableStateMapOf<Long, String>() }
     val servicioNombres = remember { mutableStateMapOf<Long, String>() }
 
@@ -38,20 +38,11 @@ fun CitasScreen(
     LaunchedEffect(clienteId) {
         if (clienteId > 0) {
             loading = true
-
-            // 1: Cargar citas del cliente
             citas = citasViewModel.getCitas(clienteId)
-
-
-
             loading = false
 
-            // 2: Resolver nombres (mascota + servicio)
             citas.forEach { cita ->
-                println("ID mascota recibido: ${cita.mascotaId}")
 
-
-                // Mascota
                 if (!mascotaNombres.containsKey(cita.mascotaId)) {
                     scope.launch {
                         val mascota = mascotasViewModel.getMascotaById(cita.mascotaId)
@@ -60,7 +51,6 @@ fun CitasScreen(
                     }
                 }
 
-                // Servicio
                 if (!servicioNombres.containsKey(cita.servicioId)) {
                     scope.launch {
                         val servicio = citasViewModel.getServicioById(cita.servicioId)
@@ -105,18 +95,47 @@ fun CitasScreen(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .fillMaxWidth()
+                        ) {
 
                             Text(
                                 "Servicio: $servicioNombre",
                                 style = MaterialTheme.typography.titleMedium
                             )
+
                             Text("Mascota: $mascotaNombre")
                             Text("Fecha: ${cita.fecha} - ${cita.hora}")
                             Text(
                                 "Estado: ${cita.estado}",
                                 color = MaterialTheme.colorScheme.primary
                             )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+
+                                Button(
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    onClick = {
+                                        scope.launch {
+                                            cita.id?.let {
+                                                citasViewModel.eliminarCita(it)
+                                                citas = citasViewModel.getCitas(clienteId)
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text("Eliminar")
+                                }
+                            }
                         }
                     }
                 }

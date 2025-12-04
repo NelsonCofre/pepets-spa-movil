@@ -1,13 +1,20 @@
 package com.example.pepet_spa.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.pepet_spa.model.Mascota
@@ -30,12 +37,18 @@ fun MascotasScreen(
     var mascotas by remember { mutableStateOf(listOf<Mascota>()) }
     var loading by remember { mutableStateOf(false) }
 
-    // CAMPOS PARA CREAR/EDITAR
     var nombre by remember { mutableStateOf("") }
     var tipo by remember { mutableStateOf("") }
     var edad by remember { mutableStateOf("") }
 
-    var editando by remember { mutableStateOf<Mascota?>(null) } // si no es null, estamos editando
+    var editando by remember { mutableStateOf<Mascota?>(null) }
+
+    // MENSAJE DE ERROR
+    var errorMsg by remember { mutableStateOf("") }
+
+    // Dropdown
+    var expanded by remember { mutableStateOf(false) }
+    val tiposMascota = listOf("Perro", "Gato")
 
     LaunchedEffect(clienteId) {
         loading = true
@@ -48,141 +61,265 @@ fun MascotasScreen(
         tipo = ""
         edad = ""
         editando = null
+        errorMsg = ""
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    // FUNCION PARA VERIFICAR SI YA EXISTE
+    fun existeMascota(nombre: String, tipo: String): Boolean {
+        return mascotas.any {
+            it.nombre.equals(nombre, ignoreCase = true) &&
+                    it.tipo.equals(tipo, ignoreCase = true) &&
+                    it.id != editando?.id
+        }
+    }
 
-        // -------------------------
-        // 🐶 FORMULARIO
-        // -------------------------
-        Text(
-            if (editando == null) "Crear Mascota" else "Editar Mascota",
-            style = MaterialTheme.typography.headlineSmall
-        )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(16.dp)
+    ) {
+        LazyColumn {
 
-        Spacer(modifier = Modifier.height(10.dp))
+            // -------------------------
+            // FORMULARIO
+            // -------------------------
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    elevation = CardDefaults.cardElevation(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
 
-        OutlinedTextField(
-            value = nombre,
-            onValueChange = { nombre = it },
-            label = { Text("Nombre") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = tipo,
-            onValueChange = { tipo = it },
-            label = { Text("Tipo") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        OutlinedTextField(
-            value = edad,
-            onValueChange = { edad = it },
-            label = { Text("Edad (número)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // ------ BOTÓN CREAR O EDITAR ------
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                scope.launch {
-
-                    if (nombre.isBlank() || tipo.isBlank() || edad.toIntOrNull() == null) return@launch
-
-                    if (editando == null) {
-                        // CREAR
-                        val nueva = Mascota(
-                            id = null,
-                            clienteId = clienteId,
-                            nombre = nombre,
-                            tipo = tipo,
-                            edad = edad.toInt()
+                        Text(
+                            text = if (editando == null) "🐾 Registrar Mascota" else "✏️ Editar Mascota",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
                         )
-                        viewModel.crearMascota(nueva)
 
-                    } else {
-                        // EDITAR
-                        val actualizada = Mascota(
-                            id = editando!!.id,
-                            clienteId = clienteId,
-                            nombre = nombre,
-                            tipo = tipo,
-                            edad = edad.toInt()
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        OutlinedTextField(
+                            value = nombre,
+                            onValueChange = { nombre = it },
+                            label = { Text("Nombre de la mascota") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
                         )
-                        viewModel.actualizarMascota(editando!!.id!!, actualizada)
+
+                        Spacer(Modifier.height(10.dp))
+
+                        // -------- DROPDOWN TIPO --------
+                        ExposedDropdownMenuBox(
+                            expanded = expanded,
+                            onExpandedChange = { expanded = !expanded },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+
+                            OutlinedTextField(
+                                value = tipo,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Tipo de mascota") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                                },
+                                modifier = Modifier
+                                    .menuAnchor()
+                                    .fillMaxWidth(),
+                                singleLine = true
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                tiposMascota.forEach { seleccion ->
+                                    DropdownMenuItem(
+                                        text = { Text(seleccion) },
+                                        onClick = {
+                                            tipo = seleccion
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = edad,
+                            onValueChange = { edad = it },
+                            label = { Text("Edad") },
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number
+                            ),
+                            singleLine = true
+                        )
+
+                        // MENSAJE DE ERROR
+                        if (errorMsg.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = errorMsg,
+                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
+                        Spacer(Modifier.height(20.dp))
+
+                        Button(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(55.dp),
+                            shape = RoundedCornerShape(15.dp),
+                            onClick = {
+                                scope.launch {
+                                    errorMsg = ""
+
+                                    if (nombre.isBlank() || tipo.isBlank() || edad.toIntOrNull() == null) {
+                                        errorMsg = "Completa correctamente todos los campos"
+                                        return@launch
+                                    }
+
+                                    // 🚨 VERIFICACIÓN DE DUPLICADOS
+                                    if (existeMascota(nombre, tipo)) {
+                                        errorMsg = "Ya tienes una mascota registrada con ese nombre y tipo"
+                                        return@launch
+                                    }
+
+                                    if (editando == null) {
+                                        val nueva = Mascota(
+                                            id = null,
+                                            clienteId = clienteId,
+                                            nombre = nombre,
+                                            tipo = tipo,
+                                            edad = edad.toInt()
+                                        )
+                                        viewModel.crearMascota(nueva)
+                                    } else {
+                                        val actualizada = Mascota(
+                                            id = editando!!.id,
+                                            clienteId = clienteId,
+                                            nombre = nombre,
+                                            tipo = tipo,
+                                            edad = edad.toInt()
+                                        )
+                                        viewModel.actualizarMascota(
+                                            editando!!.id!!,
+                                            actualizada
+                                        )
+                                    }
+
+                                    mascotas = viewModel.getMascotas(clienteId)
+                                    limpiarFormulario()
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = if (editando == null) "Guardar Mascota" else "Guardar Cambios",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (editando != null) {
+                            TextButton(onClick = { limpiarFormulario() }) {
+                                Text("Cancelar edición")
+                            }
+                        }
                     }
-
-                    // Recargar lista
-                    mascotas = viewModel.getMascotas(clienteId)
-                    limpiarFormulario()
                 }
+
+                Spacer(modifier = Modifier.height(25.dp))
+
+                Text(
+                    "🐶 Mis Mascotas",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
             }
-        ) {
-            Text(if (editando == null) "Crear Mascota" else "Guardar Cambios")
-        }
 
-        if (editando != null) {
-            TextButton(onClick = { limpiarFormulario() }) {
-                Text("Cancelar edición")
-            }
-        }
+            // -------------------------
+            // LISTA DE MASCOTAS
+            // -------------------------
+            if (loading) {
 
-        Spacer(modifier = Modifier.height(25.dp))
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
 
-        // -------------------------
-        // 🐾 LISTA DE MASCOTAS
-        // -------------------------
-        Text("Mis Mascotas", style = MaterialTheme.typography.headlineSmall)
-        Spacer(modifier = Modifier.height(10.dp))
+            } else if (mascotas.isEmpty()) {
 
-        if (loading) {
-            CircularProgressIndicator()
-        } else if (mascotas.isEmpty()) {
-            Text("Aún no tienes mascotas registradas.")
-        } else {
+                item {
+                    Text("Aún no tienes mascotas registradas.")
+                }
 
-            LazyColumn {
+            } else {
+
                 items(mascotas) { mascota ->
 
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 8.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        elevation = CardDefaults.cardElevation(6.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(mascota.nombre, style = MaterialTheme.typography.titleMedium)
-                            Text("Tipo: ${mascota.tipo}")
-                            Text("Edad: ${mascota.edad}")
+                        Column(modifier = Modifier.padding(16.dp)) {
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                mascota.nombre,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Spacer(Modifier.height(4.dp))
+
+                            Text("Tipo: ${mascota.tipo}")
+                            Text("Edad: ${mascota.edad} años")
+
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             Row(
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                // EDITAR
-                                Button(
+
+                                OutlinedButton(
                                     onClick = {
                                         editando = mascota
                                         nombre = mascota.nombre
                                         tipo = mascota.tipo
                                         edad = mascota.edad.toString()
+                                        errorMsg = ""
                                     }
                                 ) {
                                     Text("Editar")
                                 }
 
-                                // ELIMINAR
                                 Button(
-                                    colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.error
+                                    ),
                                     onClick = {
                                         scope.launch {
                                             viewModel.eliminarMascota(mascota.id!!)

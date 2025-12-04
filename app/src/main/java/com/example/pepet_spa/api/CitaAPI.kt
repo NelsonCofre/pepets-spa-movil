@@ -17,4 +17,7 @@ interface CitaAPI {
     @GET("api/servicios/{id}")
     suspend fun getServicioById(@Path("id") id: Long): Servicio
 
+    @DELETE("api/citas/{id}")
+    suspend fun eliminarCita(@Path("id") id: Long)
+
 }
